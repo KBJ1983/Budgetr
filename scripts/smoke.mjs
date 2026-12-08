@@ -116,7 +116,7 @@ try {
     ["Hvem betaler", /overfør/i],
     ["Opsparing og gæld", /opspar/i],
     ["Budgetposter", /Udvikling i poster|Intet budget/],
-    ["Hvad nu hvis", /scenarie/i],
+    ["Sammenlign scenarier", /Sammenligning/],
     ["Overblik", /Sådan ser banken det|Intet budget/],
   ]) {
     await page.locator(`.tabs [role=tab]`, { hasText: new RegExp(`^${name}$`) }).first().click();

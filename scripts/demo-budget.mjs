@@ -75,5 +75,7 @@ export const demoBudget = {
     categories: ["Bolig", "Transport", "Børn", "Forsikring", "Abonnementer", "Husholdning", "Personligt", "Gaver"],
     // The monthly check (Månedstjek) was just done, so it doesn't sit between the sentence and the bank in the shots.
     monthCheck: new Date().toISOString().slice(0, 10),
+    // The statement check too, so the bell shows no "Tjek budgettet mod netbanken" in the shots.
+    stmtCheck: new Date().toISOString().slice(0, 10),
   },
 };
