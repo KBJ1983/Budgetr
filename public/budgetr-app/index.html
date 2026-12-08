@@ -387,6 +387,10 @@ td.r,th.r,td.act,td.chk{white-space:nowrap}
 .lend{display:block;font-size:12px;color:var(--pine);white-space:nowrap}
 .ltl svg{width:100%;height:auto;display:block}
 .ltbl table{font-size:12.5px} .ltbl td,.ltbl th{padding:7px 5px} .ltbl td.restcol b{font-size:13.5px}
+/* The loans table has eight columns, so it fits its card without scrolling sideways: the bank sits under the name, the
+   original amount under Betalt af, renter/md. under the rate and the bank's end date under Beregnet slut. */
+.ltbl td.desc,.ltl td.desc{min-width:0}
+.ltl table{font-size:12.5px} .ltl td,.ltl th{padding:7px 5px} .ltl th.r{white-space:normal}
 /* Desktop: the loans table and the goal summary fit their card instead of scrolling sideways (notes and dates wrap). */
 @media (min-width:761px){.ltbl td *:not(b):not(.lbar):not(.lbar *){white-space:normal!important}.ltbl td{overflow-wrap:break-word}section.gsum{display:block}div.gsum{grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr))}}
 th{font-weight:500;color:var(--ink2);font-size:13px;background:var(--card);position:sticky;top:0}
@@ -1376,8 +1380,8 @@ dialog h2,.sethead h2{font-weight:700}
   .sortbar>span{display:none}
 }
 /* Lån on a phone: each loan as a small card – description and restgæld on top, bank below, then the key numbers with
-   their labels. Oprindeligt, Betalt af, Renter/md. and Udløber are in the loan itself. */
-@media (max-width:560px){
+   their labels. Betalt af, Renter/md. and the bank's end date are in the loan itself. */
+@media (max-width:760px){
   .ltbl{overflow:visible;margin:0 -16px;background:transparent!important;border:0!important}
   .ltbl table,.ltbl tbody{display:block;width:100%}
   .ltbl thead{display:none}
@@ -1389,8 +1393,8 @@ dialog h2,.sethead h2{font-weight:700}
   .ltbl td.desc{grid-column:2/4;grid-row:1;font-weight:600;font-size:15px}
   .ltbl td.restcol{grid-column:4;grid-row:1;align-items:flex-end;text-align:right!important}
   .ltbl td.restcol::before{content:none}
-  .ltbl tr.row>td:nth-child(2){grid-column:2/-1;grid-row:2;color:var(--ink2);font-size:13px}
-  .ltbl td:is([data-l="Oprindeligt"],[data-l="Renter/md."],[data-l="Udløber ifølge banken"]),.ltbl td.lpaid{display:none}
+  .ltbl td.desc .lbank{font-weight:400;font-size:13px;color:var(--ink2);margin-top:2px}
+  .ltbl td.lpaid,.ltbl td[data-l="Rente"] .note,.ltbl .lbankend{display:none}
   .ltbl td[data-l="Ydelse/md."]{grid-column:2}
   .ltbl td[data-l="I budgettet"]{grid-column:2/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 8px;color:var(--ink2);font-size:13px}
   .ltbl td[data-l="I budgettet"]::before{content:"I budgettet:";font-size:13px}
@@ -3282,16 +3286,16 @@ function loansHtml(){
     <div class="kpi"><span>Gennemsnitlig rente</span><b>${pct(wr)}</b><small>vægtet efter restgæld</small></div>
    </div>
    <div class="sortbar"><label for="loanSortSel">Sortér</label><select id="loanSortSel"><option value="input">Som indtastet</option><option value="rate">Højeste rente først</option><option value="interest">Største rentebetaling først</option><option value="rest">Største restgæld først</option></select><span>Klik på et lån for at rette det. Fjern fluebenet for at se samlet restgæld uden lånet.</span></div>
-   <div class="tablewrap ltbl"><table><thead><tr><th><input type="checkbox" id="loanAll" aria-label="Medtag alle lån" ${IN.length===L.length?'checked':''}></th><th>Bank</th><th>Beskrivelse</th><th class="r">Oprindeligt</th><th class="r restcol">Restgæld</th><th>Betalt af</th><th class="r">Ydelse/md.</th><th class="r">Rente</th><th class="r">Renter/md.</th><th>Udløber ifølge banken</th><th>Beregnet slut</th><th class="r">I budgettet</th></tr></thead><tbody>
+   <div class="tablewrap ltbl"><table><thead><tr><th><input type="checkbox" id="loanAll" aria-label="Medtag alle lån" ${IN.length===L.length?'checked':''}></th><th>Lån</th><th class="r restcol">Restgæld</th><th>Betalt af</th><th class="r">Ydelse/md.</th><th class="r">Rente</th><th>Beregnet slut</th><th class="r">I budgettet</th></tr></thead><tbody>
    ${L.map(({l,c})=>{
      const diff=c.budget!==null&&Math.abs(c.budget-c.A)>=1&&!l.paused;
-     return `<tr class="row ${l.paused?'paused':''} ${l.include===false?'excl':''}" data-loan="${l.id}" tabindex="0"><td class="chk"><input type="checkbox" data-linc="${l.id}" ${l.include!==false?'checked':''} aria-label="Medtag ${esc(l.desc)} i samlet restgæld"></td><td>${esc(l.bank)}</td><td class="desc">${esc(l.desc)}${l.paused?'<span class="badge mute">Pause</span>':''}${l.note?`<span class="note">${esc(l.note)}</span>`:''}</td>
-     <td class="r" data-l="Oprindeligt">${kr(c.O)}</td><td class="r restcol" data-l="Restgæld"><b>${kr(c.P)}</b>${l.restDate&&l.restDate!==(S.loanUpdated?fmtDate(S.loanUpdated,true):'')?`<span class="note">pr. ${esc(l.restDate)}</span>`:''}</td>
-     <td class="lpaid" data-l="Betalt af"><div class="loanbar" title="${Math.round(c.paid*100)} % betalt"><div style="width:${Math.round(c.paid*100)}%"></div></div><span class="note">${Math.round(c.paid*100)} %</span></td>
-     <td class="r" data-l="Ydelse/md.">${kr(c.A)}</td><td class="r" data-l="Rente">${l.rate!==''&&l.rate!==undefined&&l.rate!==null?pct(l.rate):'<span class="muted">–</span>'}</td><td class="r" data-l="Renter/md.">${l.rate?kr(c.interest):'<span class="muted">–</span>'}</td>
-     <td data-l="Udløber ifølge banken">${esc(l.ends||'')}</td><td data-l="Beregnet slut">${l.paused?'<span class="muted">På pause</span>':c.n===null?(l.rate?'<span class="badge un">Ydelsen dækker ikke renten</span>':'<span class="muted">Angiv rente</span>'):c.n>360?`${c.endTxt}<span class="note">Over 30 år. Er lånet afdragsfrit, eller indeholder ydelsen bidrag?</span>`:`${c.endTxt}${c.n>0?`<span class="lend">frigiver ca. ${kr((c.budget!==null?c.budget:c.A)-rfLoan(l))}/md. efter rentefradrag</span>`:''}`}</td>
+     return `<tr class="row ${l.paused?'paused':''} ${l.include===false?'excl':''}" data-loan="${l.id}" tabindex="0"><td class="chk"><input type="checkbox" data-linc="${l.id}" ${l.include!==false?'checked':''} aria-label="Medtag ${esc(l.desc)} i samlet restgæld"></td><td class="desc">${esc(l.desc)}${l.paused?'<span class="badge mute">Pause</span>':''}${l.bank?`<span class="note lbank">${esc(l.bank)}</span>`:''}${l.note?`<span class="note">${esc(l.note)}</span>`:''}</td>
+     <td class="r restcol" data-l="Restgæld"><b>${kr(c.P)}</b>${l.restDate&&l.restDate!==(S.loanUpdated?fmtDate(S.loanUpdated,true):'')?`<span class="note">pr. ${esc(l.restDate)}</span>`:''}</td>
+     <td class="lpaid" data-l="Betalt af"><div class="loanbar" title="${Math.round(c.paid*100)} % betalt"><div style="width:${Math.round(c.paid*100)}%"></div></div><span class="note">${Math.round(c.paid*100)} % af ${kr(c.O)}</span></td>
+     <td class="r" data-l="Ydelse/md.">${kr(c.A)}</td><td class="r" data-l="Rente">${l.rate!==''&&l.rate!==undefined&&l.rate!==null?pct(l.rate)+(l.rate?`<span class="note">${kr(c.interest)}/md.</span>`:''):'<span class="muted">–</span>'}</td>
+     <td data-l="Beregnet slut">${l.paused?'<span class="muted">På pause</span>':c.n===null?(l.rate?'<span class="badge un">Ydelsen dækker ikke renten</span>':'<span class="muted">Angiv rente</span>'):c.n>360?`${c.endTxt}<span class="note">Over 30 år. Er lånet afdragsfrit, eller indeholder ydelsen bidrag?</span>`:`${c.endTxt}${c.n>0?`<span class="lend">frigiver ca. ${kr((c.budget!==null?c.budget:c.A)-rfLoan(l))}/md. efter rentefradrag</span>`:''}`}${l.ends?`<span class="note lbankend">Ifølge banken: ${esc(l.ends)}</span>`:''}</td>
      <td class="r" data-l="I budgettet">${c.link?`${c.budget!==null?kr(c.budget):'<span class="muted">Inaktiv</span>'}${diff?`<span class="badge chk">${c.budget>c.A?'+':''}${kr(c.budget-c.A)}</span>`:''}<span class="note">${esc(c.link.desc)}</span>`:'<span class="muted">Ikke tilknyttet</span>'}</td></tr>`}).join('')}
-   <tr class="cat"><td colspan="3">I alt, ${selTxt}</td><td class="r">${kr(tO)}</td><td class="r restcol">${kr(tP)}</td><td></td><td class="r">${kr(tA)}</td><td class="r">${pct(wr)}</td><td class="r">${kr(tI)}</td><td colspan="3"></td></tr>
+   <tr class="cat"><td colspan="2">I alt, ${selTxt}</td><td class="r restcol">${kr(tP)}</td><td class="lpaid">${tO?`<span class="note">${Math.round((1-tP/tO)*100)} % af ${kr(tO)}</span>`:''}</td><td class="r">${kr(tA)}</td><td class="r">${pct(wr)}<span class="note">${kr(tI)}/md.</span></td><td colspan="2"></td></tr>
    </tbody></table></div>
    <p class="muted" style="font-size:13px;margin-top:10px">"I budgettet" viser den tilknyttede budgetpost omregnet til pr. måned. Et gult tal viser forskellen til ydelsen her. Kvartalsvise ydelser, fx Totalkredit, kan afvige lidt, fordi banken opgør pr. måned.</p>
   </section>`;
