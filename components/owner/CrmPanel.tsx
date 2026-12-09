@@ -327,7 +327,15 @@ export function CrmPanel() {
   return (
     <div className="crm">
       {banner}
-      <SalesCalc pool={{ bank: all.filter((l) => l.seg === "bank").length, maegler: all.filter((l) => l.seg === "maegler").length, skole: all.filter((l) => l.seg === "skole").length }} />
+      <SalesCalc
+        pool={{
+          bank: all.filter((l) => l.seg === "bank").length,
+          maegler: all.filter((l) => l.seg === "maegler").length,
+          skole: all.filter((l) => l.seg === "skole").length,
+          // The schools' own classes, not the kommuner's (they count the same classes again).
+          klasser: all.filter((l) => l.seg === "skole").reduce((s, l) => s + l.classSum, 0),
+        }}
+      />
       {leads === null ? (
         <p className="bx-muted">Henter leads …</p>
       ) : !leads.length ? (

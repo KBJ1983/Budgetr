@@ -12,6 +12,19 @@ import { SCHOOL_PACKS } from "@/lib/skole-packs";
 const KEY = "budgetr:salgsberegner";
 const kr = (n: number) => `${n.toLocaleString("da-DK", { maximumFractionDigits: 2 })} kr`;
 const num = (n: number) => n.toLocaleString("da-DK");
+/** "3 af 44 banker i listen (6,8 %)" – how much of the whole list the typed number is. */
+const share = (n: number, of: number, what: string) =>
+  of
+    ? `${num(n)} af ${num(of)} ${what} i listen (${(Math.round((n / of) * 1000) / 10).toLocaleString("da-DK")} %)`
+    : `Ingen ${what} i listen endnu`;
+
+/** What the leads list holds: banks, estate agents, schools with 7.–9. klasse and their classes 7.–9. in all. */
+export interface SalesPool {
+  bank: number;
+  maegler: number;
+  skole: number;
+  klasser: number;
+}
 
 function NumField({ label, value, onChange, help }: { label: string; value: number; onChange: (n: number) => void; help?: string }) {
   return (
@@ -61,7 +74,7 @@ function DealFields({ title, line, onChange, pool }: { title: string; line: Deal
   );
 }
 
-export function SalesCalc({ pool }: { pool: { bank: number; maegler: number; skole: number } }) {
+export function SalesCalc({ pool }: { pool: SalesPool }) {
   const [input, setInput] = useState<CalcInput>(DEFAULT_CALC);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -99,8 +112,13 @@ export function SalesCalc({ pool }: { pool: { bank: number; maegler: number; sko
       <div className="calc-body">
         <div className="calc-inputs">
           <NumField label="Mål for omsætning pr. år (kr inkl. moms)" value={input.target} onChange={(target) => set({ target })} />
-          <DealFields title="Banker" line={input.bank} onChange={(bank) => set({ bank })} pool={`${num(pool.bank)} banker i listen`} />
-          <DealFields title="Ejendomsmæglere" line={input.maegler} onChange={(maegler) => set({ maegler })} pool={`${num(pool.maegler)} kæder og mæglere i listen`} />
+          <DealFields title="Banker" line={input.bank} onChange={(bank) => set({ bank })} pool={share(input.bank.deals, pool.bank, "banker")} />
+          <DealFields
+            title="Ejendomsmæglere"
+            line={input.maegler}
+            onChange={(maegler) => set({ maegler })}
+            pool={share(input.maegler.deals, pool.maegler, "kæder og mæglere")}
+          />
           <fieldset className="calc-group">
             <legend>Skoler</legend>
             <div className="crm-row">
@@ -117,7 +135,16 @@ export function SalesCalc({ pool }: { pool: { bank: number; maegler: number; sko
                 help={`${kr(SCHOOL_PACKS.stor.price)} pr. skoleår`}
               />
             </div>
-            <small className="bx-muted">{num(pool.skole)} skoler med 7.–9. klasse i listen.</small>
+            <small className="bx-muted">
+              {share(input.schoolSmall + input.schoolBig, pool.skole, "skoler med 7.–9. klasse")}.{" "}
+              {pool.klasser
+                ? `${share(
+                    input.schoolSmall * SCHOOL_PACKS.lille.classes + input.schoolBig * SCHOOL_PACKS.stor.classes,
+                    pool.klasser,
+                    "klasser i 7.–9.",
+                  )}.`
+                : ""}
+            </small>
           </fieldset>
           <fieldset className="calc-group">
             <legend>Privatkunder</legend>
