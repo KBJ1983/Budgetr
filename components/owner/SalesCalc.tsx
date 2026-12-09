@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PACK_COUNTS, PACK_MONTHS } from "@/lib/erhverv-packs";
+import { MAX_PACK_COUNT, PACK_MONTHS } from "@/lib/erhverv-packs";
 import { PRICES } from "@/lib/owner";
-import { DEFAULT_CALC, calc, dealYear, toCalcInput, type CalcInput, type DealLine } from "@/lib/sales-calc";
+import { CALC_COUNTS, DEFAULT_CALC, calc, calcRate, dealYear, offList, toCalcInput, type CalcInput, type DealLine } from "@/lib/sales-calc";
 import { SCHOOL_PACKS } from "@/lib/skole-packs";
 
 // "Hvad skal jeg sælge?" on /admin → Salg: a folded calculator (lib/sales-calc.ts). What the owner types is kept in
@@ -50,10 +50,10 @@ function DealFields({ title, line, onChange, pool }: { title: string; line: Deal
         <NumField label="Aftaler" value={line.deals} onChange={(deals) => onChange({ ...line, deals })} help={pool} />
         <label className="bx-field">
           <span>Koder pr. aftale</span>
-          <select className="bx-input" value={line.count} onChange={(e) => onChange({ ...line, count: Number(e.target.value) as DealLine["count"] })}>
-            {PACK_COUNTS.map((c) => (
+          <select className="bx-input" value={line.count} onChange={(e) => onChange({ ...line, count: Number(e.target.value) })}>
+            {CALC_COUNTS.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {num(c)}
               </option>
             ))}
           </select>
@@ -69,7 +69,12 @@ function DealFields({ title, line, onChange, pool }: { title: string; line: Deal
           </select>
         </label>
       </div>
-      <small className="bx-muted">Én aftale giver {kr(dealYear(line))} om året.</small>
+      <small className="bx-muted">
+        Én aftale giver {kr(dealYear(line))} om året.
+        {offList(line.count)
+          ? ` Prislisten går til ${num(MAX_PACK_COUNT)} koder; her er regnet med dens pris, ${kr(calcRate(line.count, line.months))} pr. kode om måneden.`
+          : ""}
+      </small>
     </fieldset>
   );
 }

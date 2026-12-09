@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CALC, calc, toCalcInput } from "./sales-calc";
+import { CALC_COUNTS, DEFAULT_CALC, calc, calcMonthly, dealYear, toCalcInput } from "./sales-calc";
 
 describe("sales calculator", () => {
   it("adds up agreements, school packs and private customers in whole kroner a year", () => {
@@ -27,6 +27,15 @@ describe("sales calculator", () => {
     expect(r.gap).toBe(100_000);
     // 100 × 14 × 12 = 16.800 a bank deal → 6; 25 × 16 × 12 = 4.800 → 21; 5.000 → 20; 348 → 288.
     expect(r.toClose.map((x) => x.n)).toEqual([6, 21, 20, 288]);
+  });
+
+  it("counts agreements over the price list at the 200-code rate, up to 20.000 codes", () => {
+    expect(CALC_COUNTS.at(-1)).toBe(20_000);
+    // 20.000 × 12 kr (200 codes, 24 months) = 240.000 kr/md → 2.880.000 kr/år.
+    expect(calcMonthly(20_000, 24)).toBe(240_000);
+    expect(dealYear({ count: 5_000, months: 12 })).toBe(5_000 * 13 * 12);
+    expect(toCalcInput({ bank: { count: "10000", months: "12" } }).bank.count).toBe(10_000);
+    expect(toCalcInput({ bank: { count: "1500" } }).bank.count).toBe(DEFAULT_CALC.bank.count);
   });
 
   it("cleans what the form holds, falling back to the defaults", () => {

@@ -5,15 +5,30 @@
  * Every price is incl. moms and in whole kroner; a year is counted as if packs are bought again when they run out, so
  * a business pack gives its month price × 12 a year. Pure, no server imports.
  */
-import { PACK_COUNTS, PACK_MONTHS, isPackCount, isPackMonths, packMonthly, type PackCount, type PackMonths } from "./erhverv-packs";
+import { MAX_PACK_COUNT, PACK_COUNTS, PACK_MONTHS, isPackCount, isPackMonths, perCodeMonth, type PackMonths } from "./erhverv-packs";
 import { PRICES } from "./owner";
 import { SCHOOL_PACKS } from "./skole-packs";
+
+/**
+ * Codes per agreement the calculator offers: the price list's packs (up to 200), then the big agreements a bank could
+ * make – 500, 1.000, 2.000 … 10.000 and 20.000 (user's wish, Dec 2026). Those are not on the price list (they go
+ * through the form); here they are counted at the 200-code rate, since a code never costs less than MIN_CODE_MONTH.
+ */
+export const CALC_COUNTS = [...PACK_COUNTS, 500, 1_000, 2_000, 3_000, 4_000, 5_000, 6_000, 7_000, 8_000, 9_000, 10_000, 20_000] as const;
+export const isCalcCount = (v: unknown): v is number => CALC_COUNTS.includes(v as (typeof CALC_COUNTS)[number]);
+/** A pack over the price list's largest, counted at its rate. */
+export const offList = (count: number) => count > MAX_PACK_COUNT;
+
+/** Whole kroner per code a month: the list's rate, or the 200-code rate for a bigger pack. */
+export const calcRate = (count: number, months: PackMonths) => perCodeMonth(isPackCount(count) ? count : MAX_PACK_COUNT, months);
+/** The agreement spread over its months: codes × rate (whole kroner, no rounding). */
+export const calcMonthly = (count: number, months: PackMonths) => count * calcRate(count, months);
 
 export interface DealLine {
   /** Agreements (banks or estate agents). */
   deals: number;
-  /** Codes per agreement. */
-  count: PackCount;
+  /** Codes per agreement, one of CALC_COUNTS. */
+  count: number;
   months: PackMonths;
 }
 
@@ -64,7 +79,7 @@ const whole = (v: unknown, max = 1_000_000) => {
 const tal = (n: number) => n.toLocaleString("da-DK");
 
 /** What one agreement brings in a year: the pack's month price × 12. */
-export const dealYear = (l: Pick<DealLine, "count" | "months">) => packMonthly(l.count, l.months) * 12;
+export const dealYear = (l: Pick<DealLine, "count" | "months">) => calcMonthly(l.count, l.months) * 12;
 export const PRIVATE_MONTH_YEAR = PRICES.monthly.base * 12;
 export const PRIVATE_YEAR = PRICES.yearly.base;
 
@@ -76,7 +91,7 @@ export function toCalcInput(x: unknown): CalcInput {
     const count = Number(l.count), months = Number(l.months);
     return {
       deals: l.deals === undefined ? d.deals : whole(l.deals, 10_000),
-      count: isPackCount(count) ? count : d.count,
+      count: isCalcCount(count) ? count : d.count,
       months: isPackMonths(months) ? months : d.months,
     };
   };
@@ -97,7 +112,7 @@ export function calc(i: CalcInput): CalcResult {
   const deal = (id: "bank" | "maegler", label: string, l: DealLine): CalcLine => ({
     id,
     label,
-    detail: `${tal(l.deals)} ${l.deals === 1 ? "aftale" : "aftaler"} × ${tal(l.count)} koder · ${tal(packMonthly(l.count, l.months))} kr/md pr. aftale (${l.months} mdr.-pakke)`,
+    detail: `${tal(l.deals)} ${l.deals === 1 ? "aftale" : "aftaler"} × ${tal(l.count)} koder · ${tal(calcMonthly(l.count, l.months))} kr/md pr. aftale (${l.months} mdr.-pakke${offList(l.count) ? `, regnet til ${tal(calcRate(l.count, l.months))} kr pr. kode` : ""})`,
     year: l.deals * dealYear(l),
   });
   const lines: CalcLine[] = [
@@ -132,4 +147,4 @@ export function calc(i: CalcInput): CalcResult {
   return { lines, year, gap, toClose };
 }
 
-export { PACK_COUNTS, PACK_MONTHS };
+export { PACK_MONTHS };
