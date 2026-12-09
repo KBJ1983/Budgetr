@@ -2,7 +2,20 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { addMonthsDay, applyCrmChange, checkMail, logMail, mergeResearch, sortLeads, summarize, type Lead } from "./crm";
+import {
+  addMonthsDay,
+  applyCrmChange,
+  checkMail,
+  classesOf,
+  countOf,
+  logMail,
+  mergeResearch,
+  regionOf,
+  regionsOf,
+  sortLeads,
+  summarize,
+  type Lead,
+} from "./crm";
 import { changeLead, createLead, deleteLead, getLead, importResearch, listLeads, mailLead } from "./crm-store";
 
 // Fictional research rows in the shape of the research tool's leads.json.
@@ -60,6 +73,42 @@ describe("crm rules", () => {
       ["Cecilie Clausen", "cc@eksempel.dk"],
     ]);
     expect(again.contacts.find((c) => c.name === "Anna Andersen")).toMatchObject({ source: "egen", src: "https://eksempel.dk/ledelse" });
+  });
+
+  it("places kommuner in regions and reads customers and classes from the research", () => {
+    expect(regionOf("Københavns Kommune")).toBe("hovedstaden");
+    expect(regionOf("Århus")).toBe("midtjylland");
+    expect(regionOf("Nordfyns Kommune")).toBe("syddanmark");
+    expect(regionOf("Vejles")).toBe("syddanmark");
+    expect(regionOf("Eksempelby")).toBeUndefined();
+    expect(regionsOf(["Aalborg", "Odense", "Herning", "Aalborg"])).toEqual(["syddanmark", "midtjylland", "nordjylland"]);
+
+    expect(base()).toMatchObject({ customers: 1000, customersEst: true, classes: null, classSum: 0 });
+    expect(mergeResearch(null, research({ customers: 212481 }), NOW)).toMatchObject({ customers: 212481, customersEst: false });
+    // A fact that does not start with the number gives no count (not the year in it).
+    for (const value of ["ikke offentliggjort (2025)", "ukendt; koncernen over 10.000.000"])
+      expect(mergeResearch(null, research({ facts: [{ label: "Kunder (kunder i alt)", value }] }), NOW)!.customers).toBe(0);
+    expect(mergeResearch(null, research({ facts: [{ label: "Kunder", value: "over 200.000 (2026)" }] }), NOW)!.customers).toBe(200_000);
+    expect(mergeResearch(null, research({ facts: [{ label: "Kunder globalt (ikke DK)", value: "1.523.000" }] }), NOW)!.customers).toBe(0);
+    const school = mergeResearch(null, research({ id: "skole-eksempel", seg: "skole", kommuner: ["Vejle"], facts: [{ label: "Klasser 7. / 8. / 9.", value: "2 / 1 / –", est: true }] }), NOW)!;
+    expect(school).toMatchObject({ classes: [2, 1, null], classSum: 3, classesEst: true, customers: 0 });
+    expect(summarize(school).regions).toEqual(["syddanmark"]);
+    const kom = mergeResearch(null, research({ id: "kommune-x", seg: "kommune", facts: [{ label: "Klasser 7.–9.", value: 133, est: true }] }), NOW)!;
+    expect(kom).toMatchObject({ classes: null, classSum: 133, classesEst: true });
+
+    // The owner's own numbers are no longer estimates.
+    const edited = (applyCrmChange(school, { type: "details", lead: { seg: "skole", name: "Eksempelskolen", c7: "3", c8: "2", c9: "2" } }, NOW) as { lead: Lead }).lead;
+    expect(edited).toMatchObject({ classes: [3, 2, 2], classSum: 7, classesEst: false });
+    expect(countOf("1.000.000 (2025)")).toBe(1_000_000);
+    // A switchboard without a person's name is kept under its role; an empty one is not.
+    const sw = mergeResearch(null, research({ contacts: [{ role: "Hovednummer", name: null, title: "Forvaltningen", phone: "11 22 33 44" }, { role: "Ingen" }] }), NOW)!;
+    expect(sw.contacts.map((c) => [c.name, c.phone])).toEqual([["Hovednummer", "11 22 33 44"]]);
+    // A national chain keeps all its kommuner, so it shows in every region.
+    const all = ["Aalborg", "Aarhus", "Odense", "Næstved", "København", ...Array.from({ length: 30 }, (_, i) => `By ${i}`)];
+    const chain = mergeResearch(null, research({ id: "maegler-x", seg: "maegler", kommuner: all }), NOW)!;
+    expect(chain.kommuner).toHaveLength(35);
+    expect(summarize(chain).regions).toHaveLength(5);
+    expect(classesOf({ 7: 1, 8: 2, 9: 3 })).toEqual([1, 2, 3]);
   });
 
   it("sets status and follow-up from what a call led to", () => {

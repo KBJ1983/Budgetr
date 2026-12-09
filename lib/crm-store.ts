@@ -57,7 +57,9 @@ export async function rebuildIndex(dir?: string): Promise<LeadSummary[]> {
 }
 
 export async function listLeads(dir?: string): Promise<LeadSummary[]> {
-  return (await readIndex(dir)) ?? (await rebuildIndex(dir));
+  const rows = await readIndex(dir);
+  // A list written before regions, customers and classes were in the summary is made again once.
+  return rows && (!rows.length || Array.isArray(rows[0]!.regions)) ? rows : await rebuildIndex(dir);
 }
 
 async function saveLead(lead: Lead, dir?: string): Promise<LeadSummary> {

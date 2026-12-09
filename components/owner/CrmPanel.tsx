@@ -10,9 +10,13 @@ import {
   MAX_TEXT,
   OUTCOMES,
   PRIOS,
+  REGIONS,
   SEGMENTS,
   STATUSES,
   kindLabel,
+  regionLabel,
+  regionOf,
+  regionsOf,
   segLabel,
   sortLeads,
   statusLabel,
@@ -22,6 +26,7 @@ import {
   type LeadStatus,
   type LeadSummary,
   type Outcome,
+  type Region,
   type Segment,
 } from "@/lib/crm";
 import { SalesCalc } from "./SalesCalc";
@@ -53,7 +58,7 @@ const ERRORS: Record<string, string> = {
   // MAX_MAILS_PER_LEAD_DAY / MAX_MAILS_PER_DAY in lib/crm.ts.
   mailLimit: "Grænsen for mails er nået for i dag (5 pr. lead, 40 i alt). Prøv igen i morgen.",
   send: "Mailen kunne ikke sendes. Prøv igen om lidt.",
-  import: "Filen indeholder ingen leads. Vælg leads.json fra researchen.",
+  import: "Filen indeholder ingen leads. Vælg en researchfil (JSON med leads).",
   change: "Ændringen kunne ikke gemmes.",
 };
 
@@ -113,6 +118,64 @@ function OutcomeFields({ outcome, setOutcome }: { outcome: Outcome; setOutcome: 
   );
 }
 
+/** The size columns of the list per segment: customers for banks, classes 7./8./9. for schools, classes in all for
+ * kommuner. The last one sorts the list by size. */
+const SIZE_COLS: Record<Segment, string[]> = {
+  bank: ["Kunder"],
+  maegler: [],
+  skole: ["7. kl.", "8. kl.", "9. kl.", "Klasser i alt"],
+  kommune: ["Klasser 7.–9."],
+};
+const ESTIMATE = "Skøn ud fra researchen";
+const amount = (n: number, est: boolean) => (n ? `${est ? "ca. " : ""}${num(n)}` : "–");
+
+function SizeCells({ seg, l }: { seg: Segment; l: LeadSummary }) {
+  if (seg === "bank")
+    return (
+      <td className="r crm-size" title={l.customersEst ? ESTIMATE : undefined}>
+        {amount(l.customers, l.customersEst)}
+      </td>
+    );
+  if (seg === "skole")
+    return (
+      <>
+        {[0, 1, 2].map((i) => (
+          <td key={i} className="r crm-size">
+            {l.classes?.[i] ?? "–"}
+          </td>
+        ))}
+        <td className="r crm-size" title={l.classesEst ? ESTIMATE : undefined}>
+          {amount(l.classSum, l.classesEst)}
+        </td>
+      </>
+    );
+  if (seg === "kommune")
+    return (
+      <td className="r crm-size" title={l.classesEst ? ESTIMATE : undefined}>
+        {amount(l.classSum, l.classesEst)}
+      </td>
+    );
+  return null;
+}
+
+function SizeTotals({ seg, rows }: { seg: Segment; rows: LeadSummary[] }) {
+  const add = (f: (l: LeadSummary) => number) => num(rows.reduce((s, l) => s + f(l), 0));
+  if (seg === "bank") return <td className="r crm-size">{add((l) => l.customers)}</td>;
+  if (seg === "skole")
+    return (
+      <>
+        {[0, 1, 2].map((i) => (
+          <td key={i} className="r crm-size">
+            {add((l) => l.classes?.[i] ?? 0)}
+          </td>
+        ))}
+        <td className="r crm-size">{add((l) => l.classSum)}</td>
+      </>
+    );
+  if (seg === "kommune") return <td className="r crm-size">{add((l) => l.classSum)}</td>;
+  return null;
+}
+
 export function CrmPanel() {
   const today = todayDk();
   const [leads, setLeads] = useState<LeadSummary[] | null>(null);
@@ -120,7 +183,10 @@ export function CrmPanel() {
   const [notice, setNotice] = useState("");
   const [seg, setSeg] = useState<Segment | "alle">("alle");
   const [q, setQ] = useState("");
+  const [region, setRegion] = useState<Region | "">("");
   const [kom, setKom] = useState("");
+  // Sorts the list by size (customers or classes) instead of follow-up, priority and size.
+  const [bySize, setBySize] = useState(false);
   const [prio, setPrio] = useState("");
   const [status, setStatus] = useState<"aktive" | "alle" | "opfoelg" | LeadStatus>("aktive");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -170,22 +236,42 @@ export function CrmPanel() {
     }
   };
 
-  const importFile = async (f: File | undefined) => {
-    if (!f) return;
-    let file: unknown;
-    try {
-      file = JSON.parse(await f.text());
-    } catch {
-      return setError(ERRORS.import!);
+  /** Imports one or more research files (e.g. one per region or segment), one at a time. */
+  const importFiles = async (list: FileList | null) => {
+    const files = [...(list ?? [])];
+    if (!files.length) return;
+    let added = 0;
+    let updated = 0;
+    const failed: string[] = [];
+    for (const f of files) {
+      let file: unknown;
+      try {
+        file = JSON.parse(await f.text());
+      } catch {
+        failed.push(f.name);
+        continue;
+      }
+      const r = await post({ type: "import", file });
+      if (!r) failed.push(f.name);
+      else {
+        added += r.added ?? 0;
+        updated += r.updated ?? 0;
+      }
     }
-    const r = await post({ type: "import", file });
-    if (r) setNotice(`Indlæst: ${num(r.added ?? 0)} nye leads, ${num(r.updated ?? 0)} opdateret. Dine noter, kontakter og status er bevaret.`);
+    const miss = failed.length ? ` Kunne ikke læse: ${failed.join(", ")}.` : "";
+    if (added || updated) {
+      setError("");
+      setNotice(`Indlæst: ${num(added)} nye leads, ${num(updated)} opdateret. Dine noter, kontakter og status er bevaret.${miss}`);
+    } else if (failed.length) setError(`${ERRORS.import}${miss}`);
   };
 
   const all = leads ?? [];
   const koms = useMemo(
-    () => [...new Set(all.filter((l) => seg === "alle" || l.seg === seg).flatMap((l) => l.kommuner))].sort((a, b) => a.localeCompare(b, "da")),
-    [all, seg],
+    () =>
+      [...new Set(all.filter((l) => seg === "alle" || l.seg === seg).flatMap((l) => l.kommuner))]
+        .filter((k) => !region || regionOf(k) === region)
+        .sort((a, b) => a.localeCompare(b, "da")),
+    [all, seg, region],
   );
   const due = all.filter((l) => l.next && l.next <= today && !CLOSED.includes(l.status));
   const dialog = all.filter((l) => IN_DIALOG.includes(l.status));
@@ -193,10 +279,12 @@ export function CrmPanel() {
   const later = all.filter((l) => l.status === "senere");
   const sum = (rows: LeadSummary[]) => rows.reduce((s, l) => s + l.value, 0);
   const needle = fold(q.trim());
-  const rows = sortLeads(
+  const shown = sortLeads(
     all.filter(
       (l) =>
         (seg === "alle" || l.seg === seg) &&
+        // A lead without kommuner (e.g. a national chain) shows in every region.
+        (!region || !l.regions.length || l.regions.includes(region)) &&
         (!kom || l.kommuner.includes(kom)) &&
         (!prio || l.prio === prio) &&
         (status === "alle" ||
@@ -205,6 +293,9 @@ export function CrmPanel() {
     ),
     today,
   );
+  const size = (l: LeadSummary) => (seg === "bank" ? l.customers : l.classSum);
+  const rows = bySize ? [...shown].sort((a, b) => size(b) - size(a)) : shown;
+  const cols = seg === "alle" ? [] : SIZE_COLS[seg];
 
   const banner = (
     <>
@@ -244,13 +335,13 @@ export function CrmPanel() {
           <div className="bx-card crm-empty">
             <h2>Ingen leads endnu</h2>
             <p className="bx-muted">
-              Indlæs researchfilen (leads.json) med banker, ejendomsmæglere, skoler og kommuner, eller opret et lead selv. Filen ligger
-              kun hos dig og kommer aldrig i git.
+              Indlæs researchfilerne med banker, ejendomsmæglere, skoler og kommuner – gerne flere på én gang, fx én pr. region – eller
+              opret et lead selv. Filerne ligger kun hos dig og kommer aldrig i git.
             </p>
             <div className="crm-acts">
               <label className="bx-btn bx-btn-primary crm-file">
-                Indlæs researchfil
-                <input type="file" accept=".json,application/json" onChange={(e) => importFile(e.target.files?.[0])} disabled={busy} />
+                Indlæs researchfiler
+                <input type="file" accept=".json,application/json" multiple onChange={(e) => importFiles(e.target.files)} disabled={busy} />
               </label>
               <button type="button" className="bx-btn" onClick={() => setCreating(true)}>
                 + Nyt lead
@@ -293,6 +384,22 @@ export function CrmPanel() {
               </div>
               <div className="crm-filters">
                 <input className="bx-input" type="search" placeholder="Søg navn, by eller person" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Søg" />
+                <select
+                  className="bx-input"
+                  value={region}
+                  onChange={(e) => {
+                    setRegion(e.target.value as Region | "");
+                    setKom("");
+                  }}
+                  aria-label="Region"
+                >
+                  <option value="">Hele landet</option>
+                  {REGIONS.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      Region {r.label}
+                    </option>
+                  ))}
+                </select>
                 <select className="bx-input" value={kom} onChange={(e) => setKom(e.target.value)} aria-label="Kommune">
                   <option value="">Alle kommuner</option>
                   {koms.map((k) => (
@@ -326,10 +433,27 @@ export function CrmPanel() {
                   <tr>
                     <th>Prio</th>
                     <th>Lead</th>
+                    {cols.map((c, i) => (
+                      <th key={c} className="r crm-size">
+                        {i === cols.length - 1 ? (
+                          <button
+                            type="button"
+                            className="crm-sort"
+                            aria-pressed={bySize}
+                            title={bySize ? "Sortér efter opfølgning og prioritet" : "Sortér efter størrelse"}
+                            onClick={() => setBySize(!bySize)}
+                          >
+                            {c} {bySize ? "↓" : "↕"}
+                          </button>
+                        ) : (
+                          c
+                        )}
+                      </th>
+                    ))}
                     <th>Status</th>
                     <th>Opfølgning</th>
-                    <th className="r">Kontakter</th>
-                    <th>Seneste</th>
+                    <th className="r crm-wide">Kontakter</th>
+                    <th className="crm-wide">Seneste</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -344,18 +468,29 @@ export function CrmPanel() {
                           <button type="button" className="crm-name" onClick={(e) => (e.stopPropagation(), open(l.id))}>
                             {l.name}
                           </button>
-                          <small className="bx-muted">{[l.sub, l.place, l.metric].filter(Boolean).join(" · ")}</small>
+                          <small className="bx-muted">{[l.sub, l.place, cols.length ? "" : l.metric].filter(Boolean).join(" · ")}</small>
                         </td>
+                        {seg !== "alle" ? <SizeCells seg={seg} l={l} /> : null}
                         <td>
                           <StatusTag s={l.status} />
                         </td>
                         <td className={late ? "crm-late" : ""}>{l.next ? date(l.next) : "–"}</td>
-                        <td className="r">{num(l.contacts)}</td>
-                        <td>{l.lastAt ? `${kindLabel(l.lastKind || "note")} ${date(l.lastAt)}` : "–"}</td>
+                        <td className="r crm-wide">{num(l.contacts)}</td>
+                        <td className="crm-wide">{l.lastAt ? `${kindLabel(l.lastKind || "note")} ${date(l.lastAt)}` : "–"}</td>
                       </tr>
                     );
                   })}
                 </tbody>
+                {seg !== "alle" && cols.length && rows.length ? (
+                  <tfoot>
+                    <tr className="crm-total">
+                      <td />
+                      <td>I alt for de viste</td>
+                      <SizeTotals seg={seg} rows={rows} />
+                      <td colSpan={4} />
+                    </tr>
+                  </tfoot>
+                ) : null}
               </table>
               {!rows.length ? <p className="bx-muted crm-none">Ingen leads passer til filtrene.</p> : null}
             </div>
@@ -365,8 +500,8 @@ export function CrmPanel() {
                 mail, også til virksomheder.
               </span>
               <label className="bx-btn-link crm-file">
-                Opdatér fra researchfil
-                <input type="file" accept=".json,application/json" onChange={(e) => importFile(e.target.files?.[0])} disabled={busy} />
+                Opdatér fra researchfiler
+                <input type="file" accept=".json,application/json" multiple onChange={(e) => importFiles(e.target.files)} disabled={busy} />
               </label>
             </div>
           </section>
@@ -392,13 +527,18 @@ export function CrmPanel() {
 /** Name, type, place, kommuner, priority and expected value of a lead – new or existing. */
 function DetailsDialog({ title, lead, onClose, onSave }: { title: string; lead?: Lead; onClose: () => void; onSave: (x: object) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [seg, setSeg] = useState<Segment>(lead?.seg ?? "bank");
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    onSave(Object.fromEntries(["seg", "name", "sub", "place", "kommuner", "prio", "value"].map((k) => [k, String(f.get(k) ?? "")])));
+    onSave(
+      Object.fromEntries(
+        ["seg", "name", "sub", "place", "kommuner", "prio", "value", "customers", "c7", "c8", "c9"].map((k) => [k, String(f.get(k) ?? "")]),
+      ),
+    );
   };
   return (
     <dialog ref={ref} className="bx-dialog" onClose={onClose} onCancel={onClose}>
@@ -417,7 +557,7 @@ function DetailsDialog({ title, lead, onClose, onSave }: { title: string; lead?:
           <div className="crm-row">
             <label className="bx-field">
               <span>Type</span>
-              <select className="bx-input" name="seg" defaultValue={lead?.seg ?? "bank"}>
+              <select className="bx-input" name="seg" value={seg} onChange={(e) => setSeg(e.target.value as Segment)}>
                 {SEGMENTS.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
@@ -447,6 +587,22 @@ function DetailsDialog({ title, lead, onClose, onSave }: { title: string; lead?:
             <span>Kommuner</span>
             <input className="bx-input" name="kommuner" defaultValue={lead?.kommuner.join(", ")} placeholder="Adskil med komma" />
           </label>
+          {seg === "bank" ? (
+            <label className="bx-field">
+              <span>Antal kunder</span>
+              <input className="bx-input" name="customers" inputMode="numeric" defaultValue={lead?.customers ? String(lead.customers) : ""} placeholder="Fx 50000" />
+            </label>
+          ) : null}
+          {seg === "skole" ? (
+            <div className="crm-row">
+              {(["c7", "c8", "c9"] as const).map((k, i) => (
+                <label key={k} className="bx-field">
+                  <span>Klasser {7 + i}. kl.</span>
+                  <input className="bx-input" name={k} inputMode="numeric" defaultValue={lead?.classes?.[i] ?? ""} placeholder="–" />
+                </label>
+              ))}
+            </div>
+          ) : null}
           <label className="bx-field">
             <span>Forventet værdi (kr inkl. moms)</span>
             <input className="bx-input" name="value" inputMode="numeric" defaultValue={lead?.value ? String(lead.value) : ""} placeholder="Dit eget skøn" />
@@ -520,6 +676,16 @@ function LeadView({
           </span>
           <h2>{lead.name}</h2>
           <p className="bx-muted">{[lead.sub, lead.place, lead.kommuner.join(", ")].filter(Boolean).join(" · ")}</p>
+          <p className="bx-muted">
+            {[
+              regionsOf(lead.kommuner).map((r) => `Region ${regionLabel(r)}`).join(", "),
+              lead.seg === "bank" && lead.customers ? `${amount(lead.customers, lead.customersEst)} kunder` : "",
+              lead.classes ? `Klasser 7. / 8. / 9.: ${lead.classes.map((n) => n ?? "–").join(" / ")}` : "",
+              lead.classSum ? `${amount(lead.classSum, lead.classesEst)} klasser i alt` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
           {lead.prioWhy ? <p className="bx-muted crm-why">{lead.prioWhy}</p> : null}
         </div>
         <div className="crm-acts">

@@ -9,6 +9,11 @@
  *
  * Logging a call, meeting or mail can set what it led to (`OUTCOMES`): sold, contact again in X months (status
  * "senere" with the follow-up date set), lost/declined, or a step in the pipeline.
+ *
+ * The CRM covers all of Denmark: each lead's kommuner place it in one or more of the five regions (`regionsOf`), and
+ * the research may come as several files (one per region or segment) – each import adds to what is there. Banks carry
+ * their number of customers and schools their classes in 7., 8. and 9. (`customers`, `classes`; read from the
+ * research's facts when the fields are missing), shown as columns in the list.
  */
 
 export const SEGMENTS = [
@@ -18,6 +23,58 @@ export const SEGMENTS = [
   { id: "kommune", label: "Kommuner" },
 ] as const;
 export type Segment = (typeof SEGMENTS)[number]["id"];
+
+/** Denmark's five regions; a lead belongs to the regions of its kommuner (all 98 below). */
+export const REGIONS = [
+  { id: "hovedstaden", label: "Hovedstaden" },
+  { id: "sjaelland", label: "Sjælland" },
+  { id: "syddanmark", label: "Syddanmark" },
+  { id: "midtjylland", label: "Midtjylland" },
+  { id: "nordjylland", label: "Nordjylland" },
+] as const;
+export type Region = (typeof REGIONS)[number]["id"];
+const KOMMUNER: Record<Region, string[]> = {
+  hovedstaden: [
+    "København", "Frederiksberg", "Albertslund", "Ballerup", "Brøndby", "Dragør", "Gentofte", "Gladsaxe", "Glostrup", "Herlev",
+    "Hvidovre", "Høje-Taastrup", "Ishøj", "Lyngby-Taarbæk", "Rødovre", "Tårnby", "Vallensbæk", "Allerød", "Egedal", "Fredensborg",
+    "Frederikssund", "Furesø", "Gribskov", "Halsnæs", "Helsingør", "Hillerød", "Hørsholm", "Rudersdal", "Bornholm",
+  ],
+  sjaelland: [
+    "Greve", "Køge", "Lejre", "Roskilde", "Solrød", "Faxe", "Guldborgsund", "Holbæk", "Kalundborg", "Lolland", "Næstved", "Odsherred",
+    "Ringsted", "Slagelse", "Sorø", "Stevns", "Vordingborg",
+  ],
+  syddanmark: [
+    "Assens", "Faaborg-Midtfyn", "Kerteminde", "Langeland", "Middelfart", "Nordfyn", "Nyborg", "Odense", "Svendborg", "Ærø", "Billund",
+    "Esbjerg", "Fanø", "Fredericia", "Haderslev", "Kolding", "Sønderborg", "Tønder", "Varde", "Vejen", "Vejle", "Aabenraa",
+  ],
+  midtjylland: [
+    "Favrskov", "Hedensted", "Horsens", "Norddjurs", "Odder", "Randers", "Samsø", "Silkeborg", "Skanderborg", "Syddjurs", "Aarhus",
+    "Herning", "Holstebro", "Ikast-Brande", "Lemvig", "Ringkøbing-Skjern", "Skive", "Struer", "Viborg",
+  ],
+  nordjylland: [
+    "Brønderslev", "Frederikshavn", "Hjørring", "Jammerbugt", "Læsø", "Mariagerfjord", "Morsø", "Rebild", "Thisted", "Vesthimmerland", "Aalborg",
+  ],
+};
+/** "Københavns Kommune", "aarhus", "Århus" → one key. */
+const komKey = (k: string) =>
+  k.toLowerCase().replace(/\s+kommune$/, "").replace(/^(københavn|frederiksberg)s$/, "$1").replace(/^århus$/, "aarhus").replace(/^ålborg$/, "aalborg").replace(/^åbenrå$/, "aabenraa").trim();
+const REGION_OF = new Map<string, Region>(
+  (Object.entries(KOMMUNER) as [Region, string[]][]).flatMap(([r, ks]) => ks.map((k) => [komKey(k), r] as const)),
+);
+/** A national chain may have shops in every kommune (and a few names outside the 98, e.g. Greenland's). */
+const MAX_KOMMUNER = 120;
+export const regionLabel =(r: Region) => REGIONS.find((x) => x.id === r)?.label ?? r;
+/** The region of a kommune, or undefined for a name that is not one of the 98. Also takes the genitive form of the
+ * official name ("Nordfyns Kommune", "Københavns"). */
+export const regionOf = (kommune: string): Region | undefined => {
+  const k = komKey(kommune);
+  return REGION_OF.get(k) ?? (k.endsWith("s") ? REGION_OF.get(k.slice(0, -1)) : undefined);
+};
+/** The regions a lead's kommuner lie in, in the order of REGIONS. */
+export const regionsOf = (kommuner: string[]): Region[] => {
+  const set = new Set(kommuner.map(regionOf));
+  return REGIONS.map((r) => r.id).filter((r) => set.has(r));
+};
 
 export const STATUSES = [
   { id: "ny", label: "Ikke kontaktet" },
@@ -100,6 +157,9 @@ export interface CrmEvent {
   again?: string;
 }
 
+/** Classes in 7., 8. and 9. klasse. */
+export type Classes = [number | null, number | null, number | null];
+
 export interface Fact {
   label: string;
   value: string;
@@ -128,6 +188,14 @@ export interface Lead {
   metric: string;
   /** Sorts leads with the same priority (customers, shops, classes). */
   sortValue: number;
+  /** Banks: number of customers, 0 when unknown (`customers` in the research, else its "Kunder …" fact). */
+  customers: number;
+  customersEst: boolean;
+  /** Schools: classes in 7., 8. and 9. (null for a grade the school lacks); null when unknown. */
+  classes: Classes | null;
+  /** Classes 7.–9. in all (schools: the sum; kommuner: their "Klasser 7.–9." fact), 0 when unknown. */
+  classSum: number;
+  classesEst: boolean;
   facts: Fact[];
   places: Place[];
   placesLabel: string;
@@ -161,6 +229,12 @@ export interface LeadSummary {
   prio: Prio | "";
   metric: string;
   sortValue: number;
+  regions: Region[];
+  customers: number;
+  customersEst: boolean;
+  classes: Classes | null;
+  classSum: number;
+  classesEst: boolean;
   status: LeadStatus;
   next: string;
   value: number;
@@ -215,9 +289,11 @@ export const slugId = (prefix: string, name: string) =>
 function toContact(x: unknown, source?: "research" | "egen"): CrmContact | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
-  const name = line(o.name, 120);
-  if (!name) return null;
   const email = line(o.email, 200);
+  // A research contact with no person's name (a switchboard, a shared mailbox, a leader not named on the page) is
+  // kept under its role, e.g. "Hovednummer", as long as it has a phone or an e-mail.
+  const name = line(o.name, 120) || (line(o.phone, 40) || EMAIL.test(email) ? line(o.role, 120) || line(o.title, 120) : "");
+  if (!name) return null;
   const src = httpsOnly(line(o.src ?? o.source_url, 500));
   return {
     id: ITEM_ID.test(str(o.id)) ? str(o.id) : newItemId(),
@@ -266,24 +342,74 @@ const toPlace = (x: unknown): Place | null => {
   return Object.keys(p).length ? p : null;
 };
 
+/** A whole number ≥ 0 from a number or the first number in a text ("212.481 (2025)", "ca. 133"); 0 when none. */
+export function countOf(v: unknown): number {
+  const n = typeof v === "number" ? v : Number((/\d[\d.]*/.exec(typeof v === "string" ? v : "")?.[0] ?? "").replace(/\./g, "") || NaN);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 1_000_000_000) : 0;
+}
+/** A fact's number only when the value starts with it ("212.481 (2025)", "ca. 50.000", "over 200.000") – not from
+ * "ikke offentliggjort (2025)" or "ukendt; koncernen over 10.000.000". */
+const factCount = (v: unknown) =>
+  typeof v === "number" || /^\s*(?:ca\.?|cirka|omkring|over|mere end|godt|knap|~|≈)?\s*\d/i.test(String(v ?? "")) ? countOf(v) : 0;
+const grade = (v: unknown): number | null => {
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? Math.min(Math.round(v), 99) : null;
+  const s = typeof v === "string" ? v.trim() : "";
+  return /^\d{1,2}$/.test(s) ? Number(s) : null;
+};
+/** Classes 7./8./9. from `[2, 2, 1]`, `{ "7": 2, … }` or a fact value "2 / 2 / –"; null when no grade has a number. */
+export function classesOf(v: unknown): Classes | null {
+  const parts = Array.isArray(v)
+    ? v
+    : v && typeof v === "object"
+      ? ["7", "8", "9"].map((k) => (v as Record<string, unknown>)[k])
+      : typeof v === "string" && v.includes("/")
+        ? v.replace(/\(.*$/, "").split("/")
+        : [];
+  if (parts.length !== 3) return null;
+  const c = parts.map(grade) as Classes;
+  return c.some((n) => n != null) ? c : null;
+}
+const sumClasses = (c: Classes | null) => (c ? c.reduce<number>((s, n) => s + (n ?? 0), 0) : 0);
+
+/** Customers and classes from the research's own fields, else from its facts ("Kunder …", "Klasser 7. / 8. / 9."). */
+function sizes(o: Record<string, unknown>, facts: Fact[]): Pick<Lead, "customers" | "customersEst" | "classes" | "classSum" | "classesEst"> {
+  // Not a figure for the bank's customers in Denmark ("Kunder globalt (ikke DK)", "Kunder i Skandinavien").
+  const kunder = facts.find((f) => /^kunder\b/i.test(f.label) && !/global|verden|norden|skandinavien|ikke( kun)? dk|koncern/i.test(f.label));
+  const perGrade = facts.find((f) => /^klasser 7\.?\s*\//i.test(f.label));
+  const total = facts.find((f) => /^klasser 7\.?\s*[–-]\s*9/i.test(f.label));
+  const own = countOf(o.customers);
+  const customers = own || factCount(kunder?.value);
+  const ownClasses = classesOf(o.classes);
+  const classes = ownClasses ?? classesOf(perGrade?.value);
+  return {
+    customers,
+    customersEst: own ? o.customersEst === true : !!kunder?.est,
+    classes,
+    classSum: sumClasses(classes) || countOf(o.classSum) || factCount(total?.value),
+    classesEst: ownClasses ? o.classesEst === true : classes ? !!perGrade?.est : !!total?.est,
+  };
+}
+
 /** A stored lead as it was saved (all fields checked), or null. */
 export function toLead(x: unknown): Lead | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
   const id = str(o.id, 100);
   if (!LEAD_ID.test(id) || !isSeg(o.seg) || !line(o.name)) return null;
+  const facts = (Array.isArray(o.facts) ? o.facts : []).map(toFact).filter((f): f is Fact => !!f).slice(0, 40);
   return {
     id,
     seg: o.seg,
     name: line(o.name),
     sub: line(o.sub),
     place: line(o.place, 300),
-    kommuner: strs(o.kommuner, 60, 20),
+    kommuner: strs(o.kommuner, 60, MAX_KOMMUNER),
     prio: isPrio(o.prio) ? o.prio : "",
     prioWhy: str(o.prioWhy, 500),
     metric: line(o.metric, 80),
     sortValue: typeof o.sortValue === "number" && Number.isFinite(o.sortValue) ? o.sortValue : 0,
-    facts: (Array.isArray(o.facts) ? o.facts : []).map(toFact).filter((f): f is Fact => !!f).slice(0, 40),
+    ...sizes(o, facts),
+    facts,
     places: (Array.isArray(o.places) ? o.places : []).map(toPlace).filter((p): p is Place => !!p).slice(0, 100),
     placesLabel: line(o.placesLabel, 80),
     notes: strs(o.notes, 1500, 30),
@@ -313,6 +439,12 @@ export function summarize(l: Lead): LeadSummary {
     prio: l.prio,
     metric: l.metric,
     sortValue: l.sortValue,
+    regions: regionsOf(l.kommuner),
+    customers: l.customers,
+    customersEst: l.customersEst,
+    classes: l.classes,
+    classSum: l.classSum,
+    classesEst: l.classesEst,
     status: l.status,
     next: l.next,
     value: l.value,
@@ -358,14 +490,41 @@ export function mergeResearch(stored: Lead | null, incoming: unknown, now: strin
 export type CrmError = "lead" | "status" | "contact" | "log" | "outcome" | "details" | "change";
 export type ChangeResult = { ok: true; lead: Lead } | { ok: false; error: CrmError };
 
-/** The owner's editable lead fields (segment, name, type, place, kommuner, priority, expected value), from a form. */
-function details(x: unknown): Pick<Lead, "seg" | "name" | "sub" | "place" | "kommuner" | "prio" | "value"> | null {
+type Details = Pick<Lead, "seg" | "name" | "sub" | "place" | "kommuner" | "prio" | "value" | "customers" | "classes">;
+
+/** The owner's editable lead fields (segment, name, type, place, kommuner, priority, expected value, and the number
+ * of customers for a bank or classes 7./8./9. for a school), from a form. */
+function details(x: unknown): Details | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
   const name = line(o.name, 200);
   if (!name || !isSeg(o.seg)) return null;
-  const kommuner = Array.isArray(o.kommuner) ? strs(o.kommuner, 60, 20) : line(o.kommuner, 400).split(/\s*,\s*/).filter(Boolean).slice(0, 20);
-  return { seg: o.seg, name, sub: line(o.sub), place: line(o.place, 300), kommuner, prio: isPrio(o.prio) ? o.prio : "", value: wholeKr(o.value) };
+  const kommuner = Array.isArray(o.kommuner)
+    ? strs(o.kommuner, 60, MAX_KOMMUNER)
+    : line(o.kommuner, 3000).split(/\s*,\s*/).filter(Boolean).slice(0, MAX_KOMMUNER);
+  return {
+    seg: o.seg,
+    name,
+    sub: line(o.sub),
+    place: line(o.place, 300),
+    kommuner,
+    prio: isPrio(o.prio) ? o.prio : "",
+    value: wholeKr(o.value),
+    customers: o.seg === "bank" ? countOf(o.customers) : 0,
+    classes: o.seg === "skole" ? classesOf([o.c7, o.c8, o.c9]) : null,
+  };
+}
+
+/** A lead with the owner's details: a changed number of customers or classes is no longer an estimate. */
+function withDetails(lead: Lead, d: Details): Lead {
+  const sameClasses = JSON.stringify(d.classes) === JSON.stringify(lead.classes);
+  return {
+    ...lead,
+    ...d,
+    customersEst: d.customers === lead.customers ? lead.customersEst : false,
+    classesEst: sameClasses ? lead.classesEst : false,
+    classSum: d.seg === "skole" ? sumClasses(d.classes) : d.seg === lead.seg ? lead.classSum : 0,
+  };
 }
 
 /** A new lead made on /admin (no research part). */
@@ -380,6 +539,9 @@ export function newLead(input: unknown, id: string, now: string): ChangeResult {
       prioWhy: "",
       metric: "",
       sortValue: 0,
+      customersEst: false,
+      classSum: sumClasses(d.classes),
+      classesEst: false,
       facts: [],
       places: [],
       placesLabel: "",
@@ -496,7 +658,7 @@ export function applyCrmChange(lead: Lead, change: unknown, now: string, rnd?: (
     case "details": {
       const d = details(c.lead);
       if (!d) return { ok: false, error: "details" };
-      return done({ ...lead, ...d });
+      return done(withDetails(lead, d));
     }
     default:
       return { ok: false, error: "change" };
