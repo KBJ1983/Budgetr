@@ -12,6 +12,14 @@ export function proxy(request: NextRequest) {
   const locked = siteGate(request);
   if (locked) return locked;
 
+  // The demo overview is handed out as /DEMODASHBOARD too; the page lives at /demodashboard.
+  const path = request.nextUrl.pathname;
+  if (path !== "/demodashboard" && path.toLowerCase().replace(/\/$/, "") === "/demodashboard") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/demodashboard";
+    return NextResponse.redirect(url);
+  }
+
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "";
   if (isSkoleHost(host)) {
     const r = skoleRoute(request.nextUrl.pathname);

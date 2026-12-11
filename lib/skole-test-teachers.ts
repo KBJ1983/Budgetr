@@ -15,7 +15,11 @@ export interface TestTeacher {
 
 export const TEST_SCHOOL = "Testskolen";
 
-export const TEST_TEACHERS: TestTeacher[] = [1, 2, 3, 4, 5].map((n) => ({ id: `t-testlaer0${n}`, login: `LÆRER${n}`, name: `Testlærer ${n}` }));
+export const TEST_TEACHERS: TestTeacher[] = [
+  ...[1, 2, 3, 4, 5].map((n) => ({ id: `t-testlaer0${n}`, login: `LÆRER${n}`, name: `Testlærer ${n}` })),
+  // The teacher behind "Log ind som lærer" on /demodashboard, apart from the testers' logins.
+  { id: "t-demolaerer", login: "DEMOLÆRER", name: "Demolærer" },
+];
 
 /** "lærer1", " LAERER1 " and "Lærer 1" all find LÆRER1. */
 const key = (s: string) => s.trim().toUpperCase().replace(/Æ/g, "AE").replace(/\s+/g, "");

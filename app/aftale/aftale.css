@@ -29,6 +29,9 @@
 .af {
   min-height: 100vh;
 }
+.af-demo {
+  margin: 0 0 18px;
+}
 .af-title {
   margin: 0 0 6px;
   font-size: 24px;

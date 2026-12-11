@@ -90,7 +90,7 @@ export function siteOfPage(hostSite: Site, path: string): Site {
 }
 
 /** Pages that are tools, not part of the sites: they are not counted. */
-const SKIP = /^\/(?:admin|aftale|api|budgetr-app|app)(?:\/|$)|^\/(?:skole\/)?klasse(?:\/|$)/;
+const SKIP = /^\/(?:admin|aftale|api|budgetr-app|app|demodashboard)(?:\/|$)|^\/(?:skole\/)?klasse(?:\/|$)/;
 
 /**
  * The page path as it is counted, or null when it isn't: no query or hash, no trailing slash, and segments that look

@@ -28,7 +28,10 @@ const remember = (c: string | null) => {
 
 export type Update = (patch: Partial<Flow> | ((f: Flow) => Partial<Flow>)) => void;
 
-export function StudentApp() {
+/** The code shown in the demo (/skole/elev?demo=1, linked from /demodashboard): nothing is fetched or saved. */
+const DEMO_CODE = "DEMO";
+
+export function StudentApp({ demo = false }: { demo?: boolean }) {
   const [screen, setScreen] = useState<Screen>("start");
   const [code, setCode] = useState("");
   /** The code whose flow is loaded (null before the first start). */
@@ -62,17 +65,17 @@ export function StudentApp() {
   // Save the choices and answers a moment after each change. keepalive lets the last save finish if the tab closes.
   // It also runs once right after the code is opened, which marks the pupil as started in the teacher's table.
   useEffect(() => {
-    if (!opened) return;
+    if (!opened || demo) return;
     const timer = setTimeout(() => {
       const body = JSON.stringify({ code: opened, flow, answers: refl });
       fetch("/api/skole/elev", { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
     }, 600);
     return () => clearTimeout(timer);
-  }, [opened, flow, refl]);
+  }, [opened, flow, refl, demo]);
 
   // While the teacher holds the next step back, ask now and then whether it is open yet.
   useEffect(() => {
-    if (!opened || !openTo || screen !== "flow") return;
+    if (!opened || !openTo || screen !== "flow" || demo) return;
     const timer = setInterval(async () => {
       if (document.hidden) return;
       try {
@@ -81,10 +84,10 @@ export function StudentApp() {
       } catch {}
     }, LOCK_POLL_MS);
     return () => clearInterval(timer);
-  }, [opened, openTo, screen]);
+  }, [opened, openTo, screen, demo]);
 
   const open = (c: string, f: Flow, answers: Answers, until: string, lock?: number) => {
-    remember(c);
+    if (!demo) remember(c);
     setCode(c);
     setOpened(c);
     setOpenTo(lock ?? null);
@@ -98,6 +101,7 @@ export function StudentApp() {
   };
 
   const begin = async (typed = code) => {
+    if (demo) return setScreen(flow.done ? "sum" : "flow");
     const c = normalizeCode(typed);
     if (!isCode(c)) return setCodeErr("Skriv den kode, du har fået af din lærer.");
     if (c === opened) return setScreen(flow.done ? "sum" : "flow");
@@ -120,6 +124,8 @@ export function StudentApp() {
 
   // After a reload: open the code this tab had open, right where the pupil was.
   useEffect(() => {
+    // The demo opens at once with an empty budget and a code that lasts 30 days.
+    if (demo) return open(DEMO_CODE, emptyFlow(), {}, new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString());
     let saved: string | null = null;
     try {
       saved = sessionStorage.getItem(OPEN_KEY);
@@ -155,7 +161,7 @@ export function StudentApp() {
   const right =
     screen === "start" ? null : (
       <span className={s.codeChip}>
-        <span className={s.codeLabel}>Elevkode</span>
+        <span className={s.codeLabel}>{demo ? "Demo · gemmes ikke" : "Elevkode"}</span>
         <b>{code}</b>
       </span>
     );

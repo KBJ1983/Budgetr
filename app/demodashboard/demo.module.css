@@ -1,0 +1,140 @@
+.page {
+  min-height: 100vh;
+  background: #f3f3f1;
+  color: #18181b;
+  font-family: var(--font-text), system-ui, sans-serif;
+  padding: 28px 20px 64px;
+}
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.tag {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #5e5e63;
+}
+.title {
+  margin: 0 0 8px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+.lead {
+  margin: 0 0 28px;
+  max-width: 680px;
+  color: #5e5e63;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.group {
+  margin: 0 0 32px;
+}
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 0 0 12px;
+}
+.groupHead h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.groupHead span {
+  color: #5e5e63;
+  font-size: 14px;
+}
+.grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 980px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #e0e0db;
+  border-radius: 14px;
+}
+.role {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #4b2fe0;
+}
+.card h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.card p {
+  margin: 0;
+  color: #5e5e63;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.btn,
+.btn2 {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.btn {
+  background: #5b3df5;
+  color: #fff;
+}
+.btn2 {
+  border: 1px solid #cfcfca;
+  color: #18181b;
+  background: #fff;
+}
+.btn:hover {
+  background: #4b2fe0;
+}
+.btn2:hover {
+  border-color: #18181b;
+}
+.btn:focus-visible,
+.btn2:focus-visible {
+  outline: 2px solid #2f6fb3;
+  outline-offset: 2px;
+}
+.foot {
+  margin-top: 8px;
+  color: #5e5e63;
+  font-size: 13px;
+  line-height: 1.5;
+}

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Logo } from "@/components/Logo";
 import type { AgreementView, GrantRow } from "@/lib/agreement-admins";
+import { demoAct } from "@/lib/agreement-demo";
 import { parseEmails } from "@/lib/email-list";
 import { addDays } from "@/lib/owner";
 
@@ -83,9 +84,10 @@ const MANY: [string, (n: number) => string][] = [
 /**
  * /aftale for a logged-in kundeadmin: free seats, "give access" (an e-mail – nothing else, or a whole list), the list
  * of e-mails with send again / withdraw and the kundeadmins' own note, the packs and the colleagues who are
- * administrators too. No code is ever on this page.
+ * administrators too. No code is ever on this page. `demo`: the made-up agreement from lib/agreement-demo.ts, where every
+ * action is played out in the browser (nothing stored, no mail).
  */
-export function AgreementHome({ initial, orgs, give: initialGive = "" }: { initial: AgreementView; orgs: { id: string; name: string }[]; give?: string }) {
+export function AgreementHome({ initial, orgs, give: initialGive = "", demo = false }: { initial: AgreementView; orgs: { id: string; name: string }[]; give?: string; demo?: boolean }) {
   const [view, setView] = useState(initial);
   const [note, setNote] = useState<{ tone: "pos" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,6 +112,13 @@ export function AgreementHome({ initial, orgs, give: initialGive = "" }: { initi
     setBusy(true);
     setNote(null);
     try {
+      if (demo) {
+        const d = demoAct(view, body);
+        setView(d.view);
+        const m = message(d.result, about, view.maxAdmins);
+        setNote(m);
+        return m.tone === "pos";
+      }
       const r = await fetch("/api/aftale", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ org: view.id, ...body }) });
       if (r.status === 401) {
         window.location.reload();
@@ -143,7 +152,9 @@ export function AgreementHome({ initial, orgs, give: initialGive = "" }: { initi
     setNote(null);
     setReport(null);
     try {
-      const r = await fetch("/api/aftale", {
+      const r = demo
+        ? new Response(JSON.stringify(demoAct(view, { action: "giveMany", emails: list, note: manyNote })))
+        : await fetch("/api/aftale", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ org: view.id, action: "giveMany", emails: list, note: manyNote }),
@@ -189,6 +200,11 @@ export function AgreementHome({ initial, orgs, give: initialGive = "" }: { initi
         <div className="bx-wrap bx-top-row">
           <Logo fontSize={19} dark={theme === "dark"} bg={theme === "dark" ? "#18181B" : "#FFFFFF"} />
           <div className="bx-top-right">
+            {demo ? (
+              <a className="bx-btn" href="/demodashboard">
+                Til demo-oversigten
+              </a>
+            ) : (
             <button
               type="button"
               className="bx-btn"
@@ -199,11 +215,20 @@ export function AgreementHome({ initial, orgs, give: initialGive = "" }: { initi
             >
               Log ud
             </button>
+            )}
           </div>
         </div>
       </header>
 
       <main className="bx-wrap bx-main">
+        {demo ? (
+          <p className="bx-note af-demo" role="note">
+            <span>
+              Det her er en demo med en opdigtet aftale og opdigtede e-mails. Du kan prøve alt, men intet bliver gemt, og der bliver ikke sendt nogen
+              mails. Genindlæs siden for at starte forfra.
+            </span>
+          </p>
+        ) : null}
         <section className="bx-section">
           <h1 className="af-title">{view.name}</h1>
           {orgs.length > 1 ? (

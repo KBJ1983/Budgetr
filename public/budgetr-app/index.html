@@ -136,6 +136,23 @@ h2{font-size:18px;font-weight:700;margin:0 0 12px;letter-spacing:-.01em}
 .wzgn{display:flex;flex-direction:column;min-width:0;line-height:1.3}
 .wzgn small{color:var(--ink3);font-size:12.5px}
 .wzopt button{flex:none}
+/* The guide's start step: three ways to begin as three cards side by side (stacked on phones). */
+.wzstart{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);margin-bottom:4px}
+@media (min-width:720px){.wzstart{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.wzcard{position:relative;display:flex;flex-direction:column;gap:8px;padding:16px 14px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--card);cursor:pointer;font-size:14px;line-height:1.4}
+.wzcard:hover{border-color:var(--rule2)}
+.wzcard input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.wzcard:has(input:checked){border-color:var(--btn);box-shadow:0 0 0 1px var(--btn)}
+.wzcard:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.wzcard .wzic{width:40px;height:40px;border-radius:10px;background:var(--pine-bg);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.wzcard .wzic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.wzcard:has(input:checked) .wzic{background:var(--btn);color:var(--btn-ink)}
+.wzcard b{font-size:15px}
+.wzcard .wzcd{color:var(--ink2)}
+.wzcard .wzneed{margin:auto 0 0;padding-top:8px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink3)}
+.wzcard .wzneed strong{display:block;color:var(--ink2);font-weight:600}
+.wztip{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--pine-bg);font-size:13.5px;color:var(--ink)}
+.wztip b{display:block;margin-bottom:2px}
 /* A table whose rows become small cards on phones, each cell with its column name (data-l) above it. */
 @media (max-width:760px){
   .tstack thead{display:none}
@@ -4943,16 +4960,16 @@ function missingEntries(tx,matched,acc){if(!tx.length)return [];
   if(!M.length)return [];const got=new Set(matched.map(m=>m.e.id));
   return S.entries.filter(e=>(e.type==='udgift'||e.type==='indtaegt')&&e.active!==false&&e.account===acc&&!got.has(e.id)&&String(e.freq)!=='0'&&(+e.amount||0)>0&&!(e.type==='udgift'&&!inBank(e))&&M.some(m=>paidIn(e,m)))
     .sort((a,b)=>mAvg(b)-mAvg(a))}
-// The bell asks for a new statement every other month (user's wish, Dec 2026); settings.stmtCheck is the last check.
-const STMT_DAYS=60;
+// The bell asks for a new statement every month (user's wish, Dec 2026); settings.stmtCheck is the last check.
+const STMT_DAYS=30;
 const stmtDue=()=>!!S&&!DR&&!(S.settings||{}).example&&(S.entries||[]).length>=5&&(S.accounts||[]).length>0&&(!S.settings.stmtCheck||isoAddD(S.settings.stmtCheck,STMT_DAYS)<=DAY());
 function openStmt(){if(!S)return;DR?openDImp():openImp()}
 let IMP=null;
 function openImp(){IMP={stage:'file',acc:S.accounts[0]?.id||''};renderImp();$('dlgImp').showModal()}
 function renderImp(){const b=$('impBody');$('btnImpApply').hidden=IMP.stage!=='review';
   if(IMP.stage==='file'){
-    b.innerHTML=`<p class="wzp">Hent posteringerne for en konto fra netbanken som CSV, Excel eller PDF, fx de seneste 2–3 måneder, og vælg filen her. budgetpro viser, hvilke beløb der har flyttet sig, nye faste betalinger uden en budgetpost og budgetposter, der ikke blev fundet. Du vælger selv, hvad der skal ændres. Selve filen bliver ikke gemt eller sendt videre.</p>
-      ${S.settings.stmtCheck?`<p class="hint" style="margin:-4px 0 10px">Sidste tjek: ${esc(fmtDate(S.settings.stmtCheck))}. Gør det gerne hver anden måned.</p>`:''}
+    b.innerHTML=`<p class="wzp">Hent posteringerne for en konto fra netbanken som CSV, Excel eller PDF, fx den seneste måned, og vælg filen her. budgetpro viser, hvilke beløb der har flyttet sig, nye faste betalinger uden en budgetpost og budgetposter, der ikke blev fundet. Du vælger selv, hvad der skal ændres. Selve filen bliver ikke gemt eller sendt videre.</p>
+      ${S.settings.stmtCheck?`<p class="hint" style="margin:-4px 0 10px">Sidste tjek: ${esc(fmtDate(S.settings.stmtCheck))}. Gør det gerne hver måned, når lønnen og de faste betalinger er gået.</p>`:''}
       <div class="imphdr" style="margin-bottom:10px"><label for="impAcc">Kontoudskriften er fra</label><select id="impAcc">${S.accounts.map(a=>`<option value="${a.id}" ${a.id===IMP.acc?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
       <div class="drop" id="impDrop" tabindex="0" role="button">Træk filen herind, eller <b>klik for at vælge</b><br><span style="font-size:12px">CSV (semikolon, komma eller tab), .xlsx, .xls eller PDF</span></div>
       ${IMP.err?`<div class="verdict bad" style="margin-top:10px">${esc(IMP.err)}</div>`:''}`;
@@ -5263,12 +5280,12 @@ function dAnalyse(){const F=DI.files.filter(f=>f.tx&&f.tx.length),acc={};
   DI.cand=C;DI.nTx=all.length;DI.nPairs=pairs.length;DI.nFiles=F.length;DI.nBudget=BF.reduce((s,f)=>s+f.budget.length,0);DI.nBFiles=BF.length}
 function renderDImp(){const b=$('dimpBody'),rev=DI.stage==='review',nx=$('dimpNext'),wh=curDraft()?'kladden':'budgettet';$('dimpTitle').textContent='Filer til '+wh;$('dimpBack').hidden=!rev;
   if(!rev){const ok=DI.files.filter(f=>(f.tx&&f.tx.length)||(f.budget&&f.budget.length));
-    b.innerHTML=`<p class="wzp">${DI.kind==='budget'?'Læg de budgetter ind, du vil bygge videre på, fx fra Excel eller CSV. Har I hver jeres budget, kan I lægge dem ind på én gang. Kontoudskrifter kan også lægges ind her, så de nyeste beløb kommer med.':'Hent posteringer fra netbanken for hver konto, der skal med, fx de seneste 3–12 måneder, og læg filerne ind her. Læg gerne alle filer ind på én gang, så overførsler mellem egne konti kan findes. Har du allerede et budget i Excel, kan du også lægge det ind her.'} Selve filerne bliver ikke gemt eller sendt videre. Kun de poster, du vælger, bliver gemt.</p>
+    b.innerHTML=`<p class="wzp">${DI.kind==='budget'?'Læg de budgetter ind, du vil bygge videre på, fx fra Excel eller CSV. Har I hver jeres budget, kan I lægge dem ind på én gang. Kontoudskrifter kan også lægges ind her, så de nyeste beløb kommer med.':'Hent posteringerne for de seneste 12 måneder fra netbanken for hver konto, der skal med, og læg filerne ind her. Med et helt år kommer betalinger, der kun går en gang i kvartalet, halvåret eller året, også med. Læg gerne alle filer ind på én gang, så overførsler mellem egne konti kan findes. Har du allerede et budget i Excel, kan du også lægge det ind her.'} Selve filerne bliver ikke gemt eller sendt videre. Kun de poster, du vælger, bliver gemt.</p>
       <h3 class="dsec" style="margin-top:0">Personer i ${wh}</h3>
       <div class="dpers">${S.persons.map(p=>`<input data-dpn="${p.id}" value="${esc(p.name)}" aria-label="Navn på person" autocomplete="off">`).join('')}${S.persons.length<6?'<button type="button" id="dAddP" class="addcta">+ Tilføj person</button>':''}</div>
       <h3 class="dsec">Filer</h3>
       ${DI.files.map(f=>{const sp=f.tx&&f.tx.length?dSpan(f.tx):null,bn=f.budget?f.budget.length:0;return `<div class="dfile"><div class="dfh"><b>${esc(f.name)}</b>
-        <span${f.err?' class="bad"':''}>${f.busy?'Læser filen…':f.err?esc(f.err):bn?`Budget med ${bn} ${bn===1?'post':'poster'}`:`${f.tx.length} posteringer fra ${esc(fmtDate(sp.from))} til ${esc(fmtDate(sp.to))}`}</span>
+        <span${f.err?' class="bad"':''}>${f.busy?'Læser filen…':f.err?esc(f.err):bn?`Budget med ${bn} ${bn===1?'post':'poster'}`:`${f.tx.length} posteringer fra ${esc(fmtDate(sp.from))} til ${esc(fmtDate(sp.to))}${isoAddD(sp.from,300)>sp.to?'. Filen dækker under et år – hent gerne 12 måneder, så de sjældne betalinger kommer med':''}`}</span>
         <button type="button" class="ghost danger" data-dfx="${f.id}" aria-label="Fjern ${esc(f.name)}">✕</button></div>
         ${sp||bn?`<div class="dfr"><label>${bn?'Posterne lægges på':'Konto'}<select data-dfac="${f.id}">${S.accounts.map(a=>`<option value="${a.id}" ${f.acc===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}<option value="__new" ${f.acc==='__new'?'selected':''}>Ny konto</option></select></label>
           ${f.acc==='__new'?`<label>Navn på kontoen<input data-dfn="${f.id}" value="${esc(f.newName)}" autocomplete="off"></label><label>Kontoen tilhører<select data-dfo="${f.id}">${dPayerOpts(f.owner)}</select></label>`:''}</div>`:''}</div>`}).join('')}
@@ -5291,7 +5308,7 @@ function renderDImp(){const b=$('dimpBody'),rev=DI.stage==='review',nx=$('dimpNe
       <td class="r"><input class="amt" data-ca="${i}" inputmode="decimal" value="${nf.format(c.amount)}" aria-label="Beløb"></td>
       <td>${up?'':c.kind==='overfoersel'?esc(dAccName(c.from)+' → '+dAccName(c.to)):`<select data-cp="${i}" aria-label="Betales af">${dPayerOpts(c.payer)}</select>`}</td></tr>`};
   const sec=(title,sub,kind,last,bud)=>{const L=C.filter(c=>c.kind===kind&&!!c.src===!!bud);return L.length?`<h3 class="dsec">${title} <span>${sub}</span></h3><div class="tablewrap imptbl"><table><thead><tr><th></th><th>Post</th><th>Hyppighed</th><th class="r">Beløb</th><th>${last}</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>`:''};
-  b.innerHTML=`<p class="wzp">${DI.nFiles?`${DI.nTx} posteringer fra ${DI.nFiles} ${DI.nFiles===1?'fil':'filer'}. `:''}${DI.nBudget?`${DI.nBudget} poster fra ${DI.nBFiles===1?'budgettet':DI.nBFiles+' budgetter'}. `:''}${DI.nPairs?`${DI.nPairs} overførsler mellem egne konti er holdt ude af udgifter og indtægter. `:''}${C.length?'Vælg de poster, der skal med i '+wh+'. Alt kan rettes bagefter under Budgetposter.':'Der blev ikke fundet nogen faste poster. En fast betaling skal gå igen i mindst to måneder, så hent gerne en længere periode.'}</p>
+  b.innerHTML=`<p class="wzp">${DI.nFiles?`${DI.nTx} posteringer fra ${DI.nFiles} ${DI.nFiles===1?'fil':'filer'}. `:''}${DI.nBudget?`${DI.nBudget} poster fra ${DI.nBFiles===1?'budgettet':DI.nBFiles+' budgetter'}. `:''}${DI.nPairs?`${DI.nPairs} overførsler mellem egne konti er holdt ude af udgifter og indtægter. `:''}${C.length?'Vælg de poster, der skal med i '+wh+'. Alt kan rettes bagefter under Budgetposter.':'Der blev ikke fundet nogen faste poster. En fast betaling skal gå igen i mindst to måneder, så hent gerne de seneste 12 måneder.'}</p>
     ${sec('Poster i kladden med nyt beløb','Det gamle beløb gemmes i postens udvikling','update','')}
     ${sec('Udgifter fra budgettet','Som de står i budgettet','udgift','Betales af',true)}
     ${sec('Indtægter fra budgettet','Som de står i budgettet','indtaegt','Hvis indtægt',true)}
@@ -5387,11 +5404,18 @@ function renderWiz(){const b=$('wzBody');$('wzErr').hidden=true;$('wzHint').text
   $('wzSteps').innerHTML=wzOrder().map((i,k)=>`<span class="${i===WS?'on':i<WS?'done':''}" title="${WSTEPS[i]}">${k+1}</span>`).join('')+`<b style="margin-left:6px;color:var(--ink2)">${WSTEPS[WS]}</b>`;
   $('wzBack').style.visibility=WS?'visible':'hidden';$('wzNext').textContent=WS===WS_END?(wzDraft()?'Opret kladde':'Opret budget'):'Næste';$('wzSkip').hidden=!WZ_SKIP[WS];
   const P=W.persons.filter(p=>p.name);
-  if(WS===WS_START){const so=(v,name,hint)=>`<label class="wzopt"><input type="radio" name="wzStart" value="${v}" ${W.start===v?'checked':''}><span class="wzgn"><b>${name}</b><small>${hint}</small></span></label>`;
-    b.innerHTML=(wzDraft()?'<div class="verdict ok" style="margin:0 0 12px">Du har allerede et budget. Det nye budget oprettes som en kladde ved siden af det, du har nu. Dit gældende budget er uændret, indtil du åbner kladden og vælger &quot;Sæt som gældende budget&quot;.</div>':'')+`<p class="wzp">Hvordan vil du starte budgettet? Guiden spørger først om navn, personer og konti. Har du valgt filer, lægger du dem ind, når budgettet er oprettet. Selve filerne bliver ikke gemt, kun de poster, du vælger.</p>
-    ${so('tom','Tom skabelon','Du lægger selv posterne ind under hver overskrift på siden Budgetposter')}
-    ${so('udskrifter','Ud fra kontoudskrifter','Læg kontoudskrifter fra netbanken ind som CSV, Excel eller PDF. budgetpro finder de faste poster og overførslerne mellem jeres konti')}
-    ${so('budget','Ud fra eksisterende budgetter','Læg et eller flere budgetter fra Excel eller CSV ind. Posterne hentes ind, som de står, og kan suppleres med kontoudskrifter')}`}
+  if(WS===WS_START){const ic={tom:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M12 11v6M9 14h6"/>',budget:'<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/>',udskrifter:'<path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.7 10v8M14.3 10v8M19 10v8"/><path d="M3 20.5h18"/>'};
+    const so=(v,name,hint,need)=>`<label class="wzcard"><input type="radio" name="wzStart" value="${v}" ${W.start===v?'checked':''}><span class="wzic"><svg viewBox="0 0 24 24" aria-hidden="true">${ic[v]}</svg></span><b>${name}</b><span class="wzcd">${hint}</span><span class="wzneed"><strong>Det skal du bruge</strong>${need}</span></label>`;
+    const tip=W.start==='udskrifter'?'<p class="wztip"><b>Hent 12 måneders posteringer</b>Eksportér posteringerne for de seneste 12 måneder fra hver konto i netbanken, fx som CSV eller Excel. Så kommer betalinger, der kun går en gang i kvartalet, halvåret eller året, også med – fx forsikringer, ejendomsskat og licenser.</p>'
+      :W.start==='budget'?'<p class="wztip"><b>Har du både et budget og kontoudskrifter?</b>Læg budgettet ind først. Du kan lægge kontoudskrifter for de seneste 12 måneder ind samtidig, så de nyeste beløb kommer med.</p>'
+      :'<p class="wztip"><b>Du bygger det op selv</b>Når budgettet er oprettet, lægger du posterne ind under hver overskrift på siden Budgetposter.</p>';
+    b.innerHTML=(wzDraft()?'<div class="verdict ok" style="margin:0 0 12px">Du har allerede et budget. Det nye budget oprettes som en kladde ved siden af det, du har nu. Dit gældende budget er uændret, indtil du åbner kladden og vælger &quot;Sæt som gældende budget&quot;.</div>':'')+`<p class="wzp">Hvordan vil du starte budgettet? Vælg en af de tre måder. Guiden spørger derefter om navn, personer og konti. Har du valgt filer, lægger du dem ind, når budgettet er oprettet. Selve filerne bliver ikke gemt, kun de poster, du vælger.</p>
+    <div class="wzstart" role="radiogroup" aria-label="Sådan starter du budgettet">
+    ${so('tom','Tomt budget','Du opretter selv kategorierne og lægger hver post ind manuelt.','Dine regninger og lønsedler ved hånden')}
+    ${so('budget','Fra et budget i Excel','Har du allerede et budget i Excel eller CSV, hentes posterne ind, som de står. Har I hver jeres, kan I lægge dem ind på én gang.','Budgettet som Excel- eller CSV-fil')}
+    ${so('udskrifter','Fra netbanken','Læg kontoudskrifter ind som CSV, Excel eller PDF. budgetpro finder de faste poster og overførslerne mellem jeres konti.','Posteringer for de seneste 12 måneder fra hver konto')}
+    </div>${tip}`;
+    b.querySelectorAll('[name=wzStart]').forEach(r=>r.onchange=()=>{W.start=r.value;renderWiz();const x=$('wzBody').querySelector('[name=wzStart]:checked');if(x)x.focus()})}
   if(WS===WS_NAME)b.innerHTML=`<p class="wzp">Hvad skal budgettet hedde? Navnet står øverst på siden og i eksporten.</p><div class="wzgrid"><input id="wzName" value="${esc(W.title)}" placeholder="fx Budget for Anna og Jonas" autocomplete="off" aria-label="Budgettets navn"></div>`;
   if(WS===WS_PERS)b.innerHTML=`<p class="wzp">Hvem er med i budgettet? Skriv navnet på hver person og den løn, der udbetales efter skat hver måned. Navnet skal udfyldes, lønnen kan du tilføje senere.</p>
     <div class="wzgrid" style="grid-template-columns:minmax(0,1fr) 180px auto"><span class="hd">Navn</span><span class="hd">Udbetalt løn pr. md.</span><span></span>
@@ -5541,7 +5565,7 @@ function renderTodos(){const btn=$('btnTodo'),menu=$('todoMenu'),L=todoList(),st
   btn.parentElement.hidden=!S;$('todoN').hidden=!n;$('todoN').textContent=n>99?'99+':String(n);
   btn.setAttribute('aria-label',n?'Opgaver, '+todoCount(n):'Opgaver, ingen åbne');
   menu.innerHTML=`<div class="tdhead"><b>Opgaver</b><span>${n?`${todoCount(n)}, der venter`:'Ingen åbne opgaver'}</span></div>`
-    +(n?`<div class="tdlist">${st?`<div class="tdrow"><div class="tdtx"><b>Tjek budgettet mod netbanken</b><span>Læg en ny kontoudskrift ind, og se om nogle beløb har flyttet sig, eller om der er kommet nye faste betalinger</span><small>Hver anden måned</small></div><div class="tdbtns"><button type="button" class="tdok" data-tdok="s:stmt:" aria-label="Tjek mod netbanken: ok, spring over denne gang">Ok</button><button type="button" class="tdfix" data-tdopen="s:stmt:" aria-label="Tjek mod netbanken nu">Tjek</button></div></div>`:''}${L.map(x=>{const key=x.k+':'+x.id+':'+(x.f||'');return `<div class="tdrow"><div class="tdtx"><b>${esc(x.title)}</b><span>${esc(x.text)}</span><small>${x.kind}</small></div><div class="tdbtns"><button type="button" class="tdok" data-tdok="${esc(key)}" aria-label="${esc(x.title)}: ok">Ok</button><button type="button" class="tdfix" data-tdopen="${esc(key)}" aria-label="Ret ${esc(x.title)}">Ret</button></div></div>`}).join('')}</div>`
+    +(n?`<div class="tdlist">${st?`<div class="tdrow"><div class="tdtx"><b>Tjek budgettet mod netbanken</b><span>Læg en ny kontoudskrift ind, og se om nogle beløb har flyttet sig, eller om der er kommet nye faste betalinger</span><small>Hver måned</small></div><div class="tdbtns"><button type="button" class="tdok" data-tdok="s:stmt:" aria-label="Tjek mod netbanken: ok, spring over denne gang">Ok</button><button type="button" class="tdfix" data-tdopen="s:stmt:" aria-label="Tjek mod netbanken nu">Tjek</button></div></div>`:''}${L.map(x=>{const key=x.k+':'+x.id+':'+(x.f||'');return `<div class="tdrow"><div class="tdtx"><b>${esc(x.title)}</b><span>${esc(x.text)}</span><small>${x.kind}</small></div><div class="tdbtns"><button type="button" class="tdok" data-tdok="${esc(key)}" aria-label="${esc(x.title)}: ok">Ok</button><button type="button" class="tdfix" data-tdopen="${esc(key)}" aria-label="Ret ${esc(x.title)}">Ret</button></div></div>`}).join('')}</div>`
       :'<p class="tdempty">Konti og faste overførsler, der ikke er oprettet i banken endnu, vises her. Det samme gør opgaver, du skriver på en budgetpost eller en konto. De bliver stående, til du markerer dem som klaret.</p>')}
 {const btn=$('btnTodo'),menu=$('todoMenu');const close=()=>{menu.hidden=true;btn.setAttribute('aria-expanded','false')};
   btn.onclick=ev=>{ev.stopPropagation();document.querySelectorAll('.expmenu').forEach(m=>{if(m!==menu)m.hidden=true});const o=menu.hidden;menu.hidden=!o;btn.setAttribute('aria-expanded',String(o));
@@ -5550,7 +5574,7 @@ function renderTodos(){const btn=$('btnTodo'),menu=$('todoMenu'),L=todoList(),st
   menu.addEventListener('click',ev=>{const ok=ev.target.closest('[data-tdok]'),op=ev.target.closest('[data-tdopen]');if(!ok&&!op||!S)return;
     const [k,id,f]=(ok||op).dataset[ok?'tdok':'tdopen'].split(':');
     // The list is redrawn at once, so the click must not reach the close-on-outside-click handler.
-    if(k==='s'){if(ok){ev.stopPropagation();S.settings.stmtCheck=DAY();commit();toast('Du bliver mindet om det igen om to måneder');const nx=menu.querySelector('button');if(nx)nx.focus();else btn.focus();return}close();openStmt();return}
+    if(k==='s'){if(ok){ev.stopPropagation();S.settings.stmtCheck=DAY();commit();toast('Du bliver mindet om det igen om en måned');const nx=menu.querySelector('button');if(nx)nx.focus();else btn.focus();return}close();openStmt();return}
     if(ok){ev.stopPropagation();const x=k==='a'?S.accounts.find(a=>a.id===id):S.entries.find(e=>e.id===id);if(!x)return;
       if(f==='check')x.check=false;else if(f==='made')setMade(x,true);else setTodo(x,'');commit();toast(f==='made'?'Markeret som oprettet i banken':f==='check'?'Beløbet er markeret som ok':'Opgaven er klaret');
       const nx=menu.querySelector('button');if(nx)nx.focus();else btn.focus();return}
