@@ -62,6 +62,8 @@ function siteGate(request: NextRequest): NextResponse | null {
   if (request.method === "POST" && request.nextUrl.pathname === "/api/besoeg") return null;
   // Vercel Cron sends its own Bearer secret, which the route checks (app/api/cron/*); it answers 404 without it.
   if (request.method === "GET" && request.nextUrl.pathname.startsWith("/api/cron/")) return null;
+  // Public pages before launch, and the files they need: the build's own JS/CSS/fonts (code only, no data) and the icon.
+  if (isPublicPath(request.nextUrl.pathname)) return null;
 
   const header = request.headers.get("authorization") ?? "";
   if (header.startsWith("Basic ")) {
@@ -81,6 +83,16 @@ function siteGate(request: NextRequest): NextResponse | null {
       "X-Robots-Tag": "noindex, nofollow",
     },
   });
+}
+
+/** Pages open to everyone while the pre-launch gate is on. */
+const PUBLIC_PAGES = ["/julegave"];
+
+function isPublicPath(path: string): boolean {
+  const p = path.replace(/\/$/, "");
+  if (PUBLIC_PAGES.includes(p)) return true;
+  if (path === "/julegave/julegavekort.mp4") return true;
+  return path.startsWith("/_next/static/") || path === "/icon.svg" || path === "/favicon.ico";
 }
 
 function safeEqual(a: string, b: string): boolean {
